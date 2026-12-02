@@ -11,7 +11,7 @@ export type Pr = {
   isDraft: boolean
   isApproved?: boolean
   hasConflicts?: boolean
-  openComments?: number
+  openThreads?: number
   mergedAt?: string
   statusCheckRollup: Check[]
 }
@@ -85,7 +85,7 @@ async function github(directory: string, reference?: Reference): Promise<Pr | un
   return {
     ...request,
     hasConflicts: "mergeable" in parsed && parsed.mergeable === "CONFLICTING",
-    openComments: request.state === "OPEN" && Array.isArray(comments) ? comments.length : undefined,
+    openThreads: request.state === "OPEN" && Array.isArray(comments) ? comments.length : undefined,
   }
 }
 
@@ -104,7 +104,7 @@ async function gitlabApproved(directory: string, repository: string, iid: number
 const DISCUSSIONS_PER_PAGE = 100
 const DISCUSSION_MAX_PAGES = 10
 
-async function gitlabOpenComments(directory: string, repository: string, iid: number): Promise<number | undefined> {
+async function gitlabOpenThreads(directory: string, repository: string, iid: number): Promise<number | undefined> {
   const { host, pathname } = new URL(repository)
   const project = pathname.slice(1).replaceAll("/", "%2F")
   let open = 0
@@ -166,7 +166,7 @@ async function gitlab(directory: string, reference?: Reference): Promise<Pr | un
     state: parsed.state === "opened" ? "OPEN" : parsed.state.toUpperCase(),
     isDraft: ("draft" in parsed && parsed.draft === true) || ("work_in_progress" in parsed && parsed.work_in_progress === true),
     isApproved: parsed.state === "opened" ? await gitlabApproved(cwd, repository, parsed.iid) : undefined,
-    openComments: parsed.state === "opened" ? await gitlabOpenComments(cwd, repository, parsed.iid) : undefined,
+    openThreads: parsed.state === "opened" ? await gitlabOpenThreads(cwd, repository, parsed.iid) : undefined,
     hasConflicts: ("has_conflicts" in parsed && parsed.has_conflicts === true) ||
       ("detailed_merge_status" in parsed && parsed.detailed_merge_status === "conflict"),
     statusCheckRollup: check ? [check] : [],

@@ -106,7 +106,7 @@ describe("fetchPr", () => {
   test("finds the current branch's merge request when GitHub is unavailable", async () => {
     assert.deepEqual(await fetch(), {
       provider: "gitlab", number: 42, url, title: "Update widget", state: "OPEN", isDraft: false,
-      hasConflicts: false, openComments: 0,
+      hasConflicts: false, openThreads: 0,
       statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
     })
     assert.deepEqual(await fetch(undefined, { githubExit: 0 }), { ...pull, hasConflicts: false })
@@ -199,7 +199,7 @@ describe("fetchPr", () => {
     assert.deepEqual(request.statusCheckRollup, [{ status: "COMPLETED", conclusion: "SUCCESS" }])
   })
 
-  test("counts unresolved GitLab discussions that contain a user note as open comments", async () => {
+  test("counts unresolved GitLab discussions that contain a user note as open threads", async () => {
     const request = await fetch(url, {
       gitlabDiscussions: [
         { resolved: true, notes: [{ system: false }, { system: true }] },
@@ -212,39 +212,39 @@ describe("fetchPr", () => {
       ],
     })
     assert(request !== null)
-    assert.equal(request.openComments, 3)
+    assert.equal(request.openThreads, 3)
   })
 
-  test("counts GitLab open comments across paginated discussions", async () => {
+  test("counts GitLab open threads across paginated discussions", async () => {
     const fullPage = Array.from({ length: 100 }, (_, i) => ({ resolved: false, notes: [{ system: false, id: i }] }))
     const request = await fetch(url, {
       gitlabDiscussions: fullPage,
       gitlabDiscussionsPage2: [{ resolved: true, notes: [{ system: false }] }],
     })
     assert(request !== null)
-    assert.equal(request.openComments, 100)
+    assert.equal(request.openThreads, 100)
   })
 
   test("keeps the MR visible when GitLab discussion data is unavailable", async () => {
     const request = await fetch(url, { gitlabDiscussionsExit: 1 })
     assert(request !== null)
-    assert.equal(request.openComments, undefined)
+    assert.equal(request.openThreads, undefined)
     assert.deepEqual(request.statusCheckRollup, [{ status: "COMPLETED", conclusion: "SUCCESS" }])
   })
 
-  test("counts GitHub issue comments as open comments for open pull requests only", async () => {
+  test("counts GitHub conversation threads as open threads for open pull requests only", async () => {
     const open = await fetch(pull.url, {
       githubExit: 0,
       github: { ...pull, comments: [{ id: "1" }, { id: "2" }] },
     })
     assert(open !== null)
-    assert.equal(open.openComments, 2)
+    assert.equal(open.openThreads, 2)
     const merged = await fetch(pull.url, {
       githubExit: 0,
       github: { ...pull, state: "MERGED", comments: [{ id: "1" }] },
     })
     assert(merged !== null)
-    assert.equal(merged.openComments, undefined)
+    assert.equal(merged.openThreads, undefined)
   })
 
   test("can refresh an explicit MR URL after its original worktree is removed", async () => {

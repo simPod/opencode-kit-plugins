@@ -21,7 +21,7 @@ const COLORS: Record<string, string> = {
   DRAFT: "#8aadf4",
   CONFLICT: "#f5a97f",
   APPROVAL: "#b7bdf8",
-  COMMENTS: "#80cbc4",
+  THREADS: "#80cbc4",
 }
 
 function checkStatus(pr: Pr) {
@@ -84,8 +84,8 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
         {props.pr.isDraft && <span style={{ fg: COLORS.DRAFT }}>◇ </span>}
         {props.pr.hasConflicts && <span style={{ fg: COLORS.CONFLICT }}>⚠ </span>}
         {props.pr.isApproved && <span style={{ fg: COLORS.APPROVAL }}>✓ </span>}
-        {typeof props.pr.openComments === "number" && props.pr.openComments > 0 && (
-          <span style={{ fg: COLORS.COMMENTS }}>✉ {props.pr.openComments} </span>
+        {typeof props.pr.openThreads === "number" && props.pr.openThreads > 0 && (
+          <span style={{ fg: COLORS.THREADS }}>✉ {props.pr.openThreads} </span>
         )}
         {props.pr.title}
       </text>
