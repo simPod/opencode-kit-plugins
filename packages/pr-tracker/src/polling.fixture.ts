@@ -117,11 +117,11 @@ try {
   assert(!lookups.includes(undefined), "poll only requests linked to the active session family")
   assert(lookups.includes(a.url), "refresh the active session's saved MR")
   assert(!lookups.includes(b.url), "do not poll a mounted background session")
-  assert.match(view.captureCharFrame(), /×.*!1 ◇ ⚠ ✓ Approved Session A/)
+  assert.match(view.captureCharFrame(), /×.*!1 ◇ ⚠ ✓ Session A/)
 
   conclusion = "SUCCESS"
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /●.*!1 ◇ ⚠ ✓ Approved Session A/)
+  assert.match(view.captureCharFrame(), /●.*!1 ◇ ⚠ ✓ Session A/)
 
   isDraft = false
   hasConflicts = false
