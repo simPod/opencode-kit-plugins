@@ -20,6 +20,10 @@ the provider no longer reports a conflict.
 Open GitLab merge requests show a lavender `✓` once a reviewer has approved and GitLab reports that all
 approval requirements are met. The badge is independent of CI and conflicts, and clears when approval is removed.
 
+Open requests with open comments show a teal `✉ N`. For GitLab, `N` counts unresolved discussions that contain
+a user note, so resolved threads and system notes do not count. For GitHub, `N` is the pull request's issue
+comment count. The marker is hidden when the count is zero or the provider's comment data is unavailable.
+
 The plugin adopts pull requests from successful `gh pr create`, `gh pr edit`,
 and `gh api repos/<owner>/<repo>/pulls/<number>` commands, and merge requests from
 successful `glab mr create`, `glab mr update`, and `glab api` PUT updates to

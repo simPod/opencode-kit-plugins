@@ -17,9 +17,21 @@ beforeAll(async () => {
     const file = path.join(directory, cli)
     await writeFile(file, `#!/bin/sh
 ${cli === "glab" ? `if [ "$1" = "api" ]; then
-  if [ "$2 $3 $4" != "--hostname code.example.com projects/group%2Fteam%2Fwidget/merge_requests/42/approvals" ]; then exit 1; fi
-  printf '%s' "$GITLAB_APPROVALS"
-  exit "$GITLAB_APPROVALS_EXIT"
+  if [ "$2 $3" != "--hostname code.example.com" ]; then exit 1; fi
+  case "$4" in
+    projects/group%2Fteam%2Fwidget/merge_requests/42/approvals)
+      printf '%s' "$GITLAB_APPROVALS"
+      exit "$GITLAB_APPROVALS_EXIT"
+      ;;
+    projects/group%2Fteam%2Fwidget/merge_requests/42/discussions*)
+      case "$4" in
+        *page=2*) printf '%s' "$GITLAB_DISCUSSIONS_PAGE2" ;;
+        *) printf '%s' "$GITLAB_DISCUSSIONS" ;;
+      esac
+      exit "$GITLAB_DISCUSSIONS_EXIT"
+      ;;
+  esac
+  exit 1
 fi` : ""}
 if [ "$1 $2" != "${cli === "gh" ? "pr" : "mr"} view" ]; then exit 1; fi
 ${cli === "glab" ? `if [ -n "$EXPECTED_REPO" ]; then
@@ -28,8 +40,9 @@ fi
 if [ -n "$EXPECTED_SELECTOR" ] && [ "$3" != "$EXPECTED_SELECTOR" ]; then exit 1; fi
 if [ "$GLAB_NO_PROMPT" != "1" ]; then exit 1; fi` : `for argument in "$@"; do
   case ",$argument," in *,mergeable,*) requested_mergeable=1 ;; esac
+  case ",$argument," in *,comments,*) requested_comments=1 ;; esac
 done
-if [ "$requested_mergeable" != "1" ]; then exit 1; fi`}
+if [ "$requested_mergeable" != "1" ] || [ "$requested_comments" != "1" ]; then exit 1; fi`}
 printf '%s' "$${cli === "gh" ? "GITHUB_RESPONSE" : "GITLAB_RESPONSE"}"
 exit "$${cli === "gh" ? "GITHUB_EXIT" : "GITLAB_EXIT"}"
 `)
@@ -45,9 +58,12 @@ async function fetch(reference?: string | Reference, options: {
   github?: unknown
   gitlab?: unknown
   gitlabApprovals?: { approved: boolean; approved_by: readonly { user: { id: number } }[] }
+  gitlabDiscussions?: unknown
+  gitlabDiscussionsPage2?: unknown
   githubExit?: number
   gitlabExit?: number
   gitlabApprovalsExit?: number
+  gitlabDiscussionsExit?: number
   expectedRepo?: string
   expectedSelector?: string
   missingCli?: boolean
@@ -69,6 +85,11 @@ async function fetch(reference?: string | Reference, options: {
       GITLAB_EXIT: String(options.gitlabExit ?? 0),
       GITLAB_APPROVALS: JSON.stringify(options.gitlabApprovals ?? {}),
       GITLAB_APPROVALS_EXIT: String(options.gitlabApprovalsExit ?? 0),
+      GITLAB_DISCUSSIONS: typeof options.gitlabDiscussions === "string"
+        ? options.gitlabDiscussions : JSON.stringify(options.gitlabDiscussions ?? []),
+      GITLAB_DISCUSSIONS_PAGE2: typeof options.gitlabDiscussionsPage2 === "string"
+        ? options.gitlabDiscussionsPage2 : JSON.stringify(options.gitlabDiscussionsPage2 ?? []),
+      GITLAB_DISCUSSIONS_EXIT: String(options.gitlabDiscussionsExit ?? 0),
       EXPECTED_REPO: options.expectedRepo ?? "",
       EXPECTED_SELECTOR: options.expectedSelector ?? "",
     },
@@ -85,7 +106,7 @@ describe("fetchPr", () => {
   test("finds the current branch's merge request when GitHub is unavailable", async () => {
     assert.deepEqual(await fetch(), {
       provider: "gitlab", number: 42, url, title: "Update widget", state: "OPEN", isDraft: false,
-      hasConflicts: false,
+      hasConflicts: false, openComments: 0,
       statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
     })
     assert.deepEqual(await fetch(undefined, { githubExit: 0 }), { ...pull, hasConflicts: false })
@@ -176,6 +197,54 @@ describe("fetchPr", () => {
     assert(request !== null)
     assert.equal(request.isApproved, undefined)
     assert.deepEqual(request.statusCheckRollup, [{ status: "COMPLETED", conclusion: "SUCCESS" }])
+  })
+
+  test("counts unresolved GitLab discussions that contain a user note as open comments", async () => {
+    const request = await fetch(url, {
+      gitlabDiscussions: [
+        { resolved: true, notes: [{ system: false }, { system: true }] },
+        { resolved: false, notes: [{ system: false }] },
+        { resolved: null, notes: [{ system: false }] },
+        { notes: [{ system: false }, { system: true }] },
+        { resolved: false, notes: [{ system: true }] },
+        { resolved: true, notes: [] },
+        { notes: [] },
+      ],
+    })
+    assert(request !== null)
+    assert.equal(request.openComments, 3)
+  })
+
+  test("counts GitLab open comments across paginated discussions", async () => {
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({ resolved: false, notes: [{ system: false, id: i }] }))
+    const request = await fetch(url, {
+      gitlabDiscussions: fullPage,
+      gitlabDiscussionsPage2: [{ resolved: true, notes: [{ system: false }] }],
+    })
+    assert(request !== null)
+    assert.equal(request.openComments, 100)
+  })
+
+  test("keeps the MR visible when GitLab discussion data is unavailable", async () => {
+    const request = await fetch(url, { gitlabDiscussionsExit: 1 })
+    assert(request !== null)
+    assert.equal(request.openComments, undefined)
+    assert.deepEqual(request.statusCheckRollup, [{ status: "COMPLETED", conclusion: "SUCCESS" }])
+  })
+
+  test("counts GitHub issue comments as open comments for open pull requests only", async () => {
+    const open = await fetch(pull.url, {
+      githubExit: 0,
+      github: { ...pull, comments: [{ id: "1" }, { id: "2" }] },
+    })
+    assert(open !== null)
+    assert.equal(open.openComments, 2)
+    const merged = await fetch(pull.url, {
+      githubExit: 0,
+      github: { ...pull, state: "MERGED", comments: [{ id: "1" }] },
+    })
+    assert(merged !== null)
+    assert.equal(merged.openComments, undefined)
   })
 
   test("can refresh an explicit MR URL after its original worktree is removed", async () => {

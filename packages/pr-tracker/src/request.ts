@@ -11,6 +11,7 @@ export type Pr = {
   isDraft: boolean
   isApproved?: boolean
   hasConflicts?: boolean
+  openComments?: number
   mergedAt?: string
   statusCheckRollup: Check[]
 }
@@ -75,14 +76,16 @@ async function github(directory: string, reference?: Reference): Promise<Pr | un
     "view",
     ...(reference?.value ? [reference.value] : []),
     "--json",
-    "number,url,state,title,isDraft,mergedAt,statusCheckRollup,mergeable",
+    "number,url,state,title,isDraft,mergedAt,statusCheckRollup,mergeable,comments",
   )
   if (typeof parsed !== "object" || parsed === null) return undefined
   if (!("number" in parsed) || typeof parsed.number !== "number" || !("url" in parsed) || typeof parsed.url !== "string")
     return undefined
+  const { comments, ...request } = parsed as Pr & { comments?: unknown }
   return {
-    ...(parsed as Pr),
+    ...request,
     hasConflicts: "mergeable" in parsed && parsed.mergeable === "CONFLICTING",
+    openComments: request.state === "OPEN" && Array.isArray(comments) ? comments.length : undefined,
   }
 }
 
@@ -96,6 +99,30 @@ async function gitlabApproved(directory: string, repository: string, iid: number
   // GitLab EE can report approved with no votes when no approval rules apply.
   return approvals.approved &&
     "approved_by" in approvals && Array.isArray(approvals.approved_by) && approvals.approved_by.length > 0
+}
+
+const DISCUSSIONS_PER_PAGE = 100
+const DISCUSSION_MAX_PAGES = 10
+
+async function gitlabOpenComments(directory: string, repository: string, iid: number): Promise<number | undefined> {
+  const { host, pathname } = new URL(repository)
+  const project = pathname.slice(1).replaceAll("/", "%2F")
+  let open = 0
+  for (let page = 1; page <= DISCUSSION_MAX_PAGES; page++) {
+    const discussions = await run(directory, "glab", "api", "--hostname", host,
+      `projects/${project}/merge_requests/${iid}/discussions?per_page=${DISCUSSIONS_PER_PAGE}&page=${page}`)
+    if (!Array.isArray(discussions)) return undefined
+    for (const discussion of discussions) {
+      if (typeof discussion !== "object" || discussion === null) continue
+      const notes = Array.isArray(discussion.notes) ? discussion.notes : []
+      const hasComment = (notes as unknown[]).some(
+        (note: unknown) => typeof note === "object" && note !== null && (note as { system?: unknown }).system === false,
+      )
+      if ((discussion as { resolved?: unknown }).resolved !== true && hasComment) open++
+    }
+    if (discussions.length < DISCUSSIONS_PER_PAGE) return open
+  }
+  return open
 }
 
 async function gitlab(directory: string, reference?: Reference): Promise<Pr | undefined> {
@@ -139,6 +166,7 @@ async function gitlab(directory: string, reference?: Reference): Promise<Pr | un
     state: parsed.state === "opened" ? "OPEN" : parsed.state.toUpperCase(),
     isDraft: ("draft" in parsed && parsed.draft === true) || ("work_in_progress" in parsed && parsed.work_in_progress === true),
     isApproved: parsed.state === "opened" ? await gitlabApproved(cwd, repository, parsed.iid) : undefined,
+    openComments: parsed.state === "opened" ? await gitlabOpenComments(cwd, repository, parsed.iid) : undefined,
     hasConflicts: ("has_conflicts" in parsed && parsed.has_conflicts === true) ||
       ("detailed_merge_status" in parsed && parsed.detailed_merge_status === "conflict"),
     statusCheckRollup: check ? [check] : [],
