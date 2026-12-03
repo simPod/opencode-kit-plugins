@@ -112,13 +112,22 @@ async function gitlabOpenThreads(directory: string, repository: string, iid: num
     const discussions = await run(directory, "glab", "api", "--hostname", host,
       `projects/${project}/merge_requests/${iid}/discussions?per_page=${DISCUSSIONS_PER_PAGE}&page=${page}`)
     if (!Array.isArray(discussions)) return undefined
-    for (const discussion of discussions) {
-      if (typeof discussion !== "object" || discussion === null) continue
-      const notes = Array.isArray(discussion.notes) ? discussion.notes : []
-      const hasComment = (notes as unknown[]).some(
-        (note: unknown) => typeof note === "object" && note !== null && (note as { system?: unknown }).system === false,
+    for (const discussion of discussions as unknown[]) {
+      if (
+        typeof discussion !== "object" || discussion === null ||
+        ("resolvable" in discussion && discussion.resolvable === false) ||
+        ("resolved" in discussion && discussion.resolved === true) ||
+        !("notes" in discussion) || !Array.isArray(discussion.notes)
+      ) continue
+      // The Discussions API can report resolution only on the notes.
+      const hasUnresolvedNote = discussion.notes.some(
+        (note: unknown) =>
+          typeof note === "object" && note !== null &&
+          "system" in note && note.system === false &&
+          "resolvable" in note && note.resolvable === true &&
+          "resolved" in note && note.resolved === false,
       )
-      if ((discussion as { resolved?: unknown }).resolved !== true && hasComment) open++
+      if (hasUnresolvedNote) open++
     }
     if (discussions.length < DISCUSSIONS_PER_PAGE) return open
   }

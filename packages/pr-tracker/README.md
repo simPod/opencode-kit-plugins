@@ -20,8 +20,8 @@ the provider no longer reports a conflict.
 Open GitLab merge requests show a lavender `✓` once a reviewer has approved and GitLab reports that all
 approval requirements are met. The badge is independent of CI and conflicts, and clears when approval is removed.
 
-Open requests with open threads show a teal `✉ N`. For GitLab, `N` is the number of unresolved threads
-(discussions) that contain a user note; resolved threads and system entries do not count. For GitHub,
+Open requests with open threads show a teal `✉ N`. For GitLab, `N` counts each resolvable, unresolved
+thread once. Ordinary comments, resolved threads, and system entries do not count. For GitHub,
 `N` is the pull request's conversation thread count (issue comments). The marker is hidden when the
 count is zero or the provider's thread data is unavailable.
 

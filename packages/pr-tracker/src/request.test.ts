@@ -199,30 +199,35 @@ describe("fetchPr", () => {
     assert.deepEqual(request.statusCheckRollup, [{ status: "COMPLETED", conclusion: "SUCCESS" }])
   })
 
-  test("counts unresolved GitLab discussions that contain a user note as open threads", async () => {
+  test("counts each unresolved GitLab thread once and excludes resolved threads and ordinary comments", async () => {
+    const openNote = { system: false, resolvable: true, resolved: false }
+    const resolvedNote = { ...openNote, resolved: true }
     const request = await fetch(url, {
       gitlabDiscussions: [
-        { resolved: true, notes: [{ system: false }, { system: true }] },
-        { resolved: false, notes: [{ system: false }] },
-        { resolved: null, notes: [{ system: false }] },
-        { notes: [{ system: false }, { system: true }] },
-        { resolved: false, notes: [{ system: true }] },
-        { resolved: true, notes: [] },
-        { notes: [] },
+        { resolvable: true, resolved: false, notes: [{ ...openNote, id: 1 }, { ...openNote, id: 2 }] },
+        { notes: [resolvedNote, openNote] },
+        { notes: [resolvedNote, { system: false, resolvable: false }] },
+        { resolvable: true, resolved: true, notes: [openNote] },
+        { individual_note: true, resolvable: false, notes: [{ system: false, resolvable: false }] },
+        { notes: [{ ...openNote, system: true }] },
       ],
     })
     assert(request !== null)
-    assert.equal(request.openThreads, 3)
+    assert.equal(request.openThreads, 2)
   })
 
   test("counts GitLab open threads across paginated discussions", async () => {
-    const fullPage = Array.from({ length: 100 }, (_, i) => ({ resolved: false, notes: [{ system: false, id: i }] }))
+    const openNote = { system: false, resolvable: true, resolved: false }
+    const fullPage = [
+      { id: "page-one-thread", notes: [openNote] },
+      ...Array.from({ length: 99 }, () => ({ notes: [{ system: true, resolvable: false }] })),
+    ]
     const request = await fetch(url, {
       gitlabDiscussions: fullPage,
-      gitlabDiscussionsPage2: [{ resolved: true, notes: [{ system: false }] }],
+      gitlabDiscussionsPage2: [{ id: "page-two-thread", notes: [openNote] }],
     })
     assert(request !== null)
-    assert.equal(request.openThreads, 100)
+    assert.equal(request.openThreads, 2)
   })
 
   test("keeps the MR visible when GitLab discussion data is unavailable", async () => {
