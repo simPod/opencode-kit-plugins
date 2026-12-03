@@ -115,6 +115,7 @@ async function gitlabOpenThreads(directory: string, repository: string, iid: num
     for (const discussion of discussions as unknown[]) {
       if (
         typeof discussion !== "object" || discussion === null ||
+        ("individual_note" in discussion && discussion.individual_note === true) ||
         ("resolvable" in discussion && discussion.resolvable === false) ||
         ("resolved" in discussion && discussion.resolved === true) ||
         !("notes" in discussion) || !Array.isArray(discussion.notes)

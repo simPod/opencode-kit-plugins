@@ -208,7 +208,8 @@ describe("fetchPr", () => {
         { notes: [resolvedNote, openNote] },
         { notes: [resolvedNote, { system: false, resolvable: false }] },
         { resolvable: true, resolved: true, notes: [openNote] },
-        { individual_note: true, resolvable: false, notes: [{ system: false, resolvable: false }] },
+        { individual_note: true, notes: [openNote] },
+        { individual_note: false, notes: [{ ...openNote, resolvable: false }] },
         { notes: [{ ...openNote, system: true }] },
       ],
     })
