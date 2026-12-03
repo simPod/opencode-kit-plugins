@@ -16,7 +16,15 @@ beforeAll(async () => {
   for (const cli of ["gh", "glab"]) {
     const file = path.join(directory, cli)
     await writeFile(file, `#!/bin/sh
-${cli === "glab" ? `if [ "$1" = "api" ]; then
+${cli === "gh" ? `if [ "$1 $2" = "api graphql" ]; then
+  for argument in "$@"; do
+    if [ "$argument" = "id=PR_widget_7" ]; then
+      printf '%s' "$GITHUB_THREADS"
+      exit "$GITHUB_THREADS_EXIT"
+    fi
+  done
+  exit 1
+fi` : `if [ "$1" = "api" ]; then
   if [ "$2 $3" != "--hostname code.example.com" ]; then exit 1; fi
   case "$4" in
     projects/group%2Fteam%2Fwidget/merge_requests/42/approvals)
@@ -32,7 +40,7 @@ ${cli === "glab" ? `if [ "$1" = "api" ]; then
       ;;
   esac
   exit 1
-fi` : ""}
+fi`}
 if [ "$1 $2" != "${cli === "gh" ? "pr" : "mr"} view" ]; then exit 1; fi
 ${cli === "glab" ? `if [ -n "$EXPECTED_REPO" ]; then
   if [ "$3 $4 $5" != "42 --repo $EXPECTED_REPO" ]; then exit 1; fi
@@ -40,9 +48,8 @@ fi
 if [ -n "$EXPECTED_SELECTOR" ] && [ "$3" != "$EXPECTED_SELECTOR" ]; then exit 1; fi
 if [ "$GLAB_NO_PROMPT" != "1" ]; then exit 1; fi` : `for argument in "$@"; do
   case ",$argument," in *,mergeable,*) requested_mergeable=1 ;; esac
-  case ",$argument," in *,comments,*) requested_comments=1 ;; esac
 done
-if [ "$requested_mergeable" != "1" ] || [ "$requested_comments" != "1" ]; then exit 1; fi`}
+if [ "$requested_mergeable" != "1" ]; then exit 1; fi`}
 printf '%s' "$${cli === "gh" ? "GITHUB_RESPONSE" : "GITLAB_RESPONSE"}"
 exit "$${cli === "gh" ? "GITHUB_EXIT" : "GITLAB_EXIT"}"
 `)
@@ -56,6 +63,8 @@ afterAll(async () => {
 
 async function fetch(reference?: string | Reference, options: {
   github?: unknown
+  githubThreads?: unknown
+  githubThreadsExit?: number
   gitlab?: unknown
   gitlabApprovals?: { approved: boolean; approved_by: readonly { user: { id: number } }[] }
   gitlabDiscussions?: unknown
@@ -80,6 +89,8 @@ async function fetch(reference?: string | Reference, options: {
       DIRECTORY: options.directory ?? directory,
       REFERENCE: JSON.stringify(reference ?? null),
       GITHUB_RESPONSE: typeof options.github === "string" ? options.github : JSON.stringify(options.github ?? pull),
+      GITHUB_THREADS: JSON.stringify(options.githubThreads ?? []),
+      GITHUB_THREADS_EXIT: String(options.githubThreadsExit ?? 0),
       GITLAB_RESPONSE: typeof options.gitlab === "string" ? options.gitlab : JSON.stringify(options.gitlab ?? mr),
       GITHUB_EXIT: String(options.githubExit ?? 1),
       GITLAB_EXIT: String(options.gitlabExit ?? 0),
@@ -238,19 +249,38 @@ describe("fetchPr", () => {
     assert.deepEqual(request.statusCheckRollup, [{ status: "COMPLETED", conclusion: "SUCCESS" }])
   })
 
-  test("counts GitHub conversation threads as open threads for open pull requests only", async () => {
+  test("counts unresolved GitHub review threads across pages instead of conversation comments", async () => {
+    const page = (nodes: { isResolved: boolean }[]) => ({ data: { node: { reviewThreads: { nodes } } } })
     const open = await fetch(pull.url, {
       githubExit: 0,
-      github: { ...pull, comments: [{ id: "1" }, { id: "2" }] },
+      github: { ...pull, id: "PR_widget_7", comments: [{ id: "1" }, { id: "2" }, { id: "3" }] },
+      githubThreads: [
+        page([{ isResolved: false }, { isResolved: true }]),
+        page([{ isResolved: false }]),
+      ],
     })
     assert(open !== null)
     assert.equal(open.openThreads, 2)
-    const merged = await fetch(pull.url, {
+  })
+
+  test("keeps the GitHub request visible when review thread data is unavailable", async () => {
+    const request = await fetch(pull.url, {
       githubExit: 0,
-      github: { ...pull, state: "MERGED", comments: [{ id: "1" }] },
+      github: { ...pull, id: "PR_widget_7" },
+      githubThreadsExit: 1,
     })
-    assert(merged !== null)
-    assert.equal(merged.openThreads, undefined)
+    assert(request !== null)
+    assert.equal(request.openThreads, undefined)
+  })
+
+  test("does not show unresolved GitHub review threads after the pull request merges", async () => {
+    const request = await fetch(pull.url, {
+      githubExit: 0,
+      github: { ...pull, id: "PR_widget_7", state: "MERGED" },
+      githubThreads: [{ data: { node: { reviewThreads: { nodes: [{ isResolved: false }] } } } }],
+    })
+    assert(request !== null)
+    assert.equal(request.openThreads, undefined)
   })
 
   test("can refresh an explicit MR URL after its original worktree is removed", async () => {

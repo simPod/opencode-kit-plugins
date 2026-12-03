@@ -68,24 +68,57 @@ export function canonicalRequestUrl(value: string): string | undefined {
   }
 }
 
+const GITHUB_REVIEW_THREADS = `
+  query($id: ID!, $endCursor: String) {
+    node(id: $id) {
+      ... on PullRequest {
+        reviewThreads(first: 100, after: $endCursor) {
+          nodes { isResolved }
+          pageInfo { hasNextPage endCursor }
+        }
+      }
+    }
+  }
+`
+
+async function githubOpenThreads(cwd: string, id: string): Promise<number | undefined> {
+  const pages = await run(cwd, "gh", "api", "graphql", "--hostname", "github.com", "--paginate", "--slurp",
+    "-f", `query=${GITHUB_REVIEW_THREADS}`, "-f", `id=${id}`)
+  if (!Array.isArray(pages) || pages.length === 0) return undefined
+
+  let open = 0
+  for (const page of pages as ({ data?: { node?: { reviewThreads?: { nodes?: unknown } } } } | null)[]) {
+    const nodes = page?.data?.node?.reviewThreads?.nodes
+    if (!Array.isArray(nodes)) return undefined
+    for (const thread of nodes as unknown[]) {
+      if (typeof thread !== "object" || thread === null ||
+        !("isResolved" in thread) || typeof thread.isResolved !== "boolean") return undefined
+      if (!thread.isResolved) open++
+    }
+  }
+  return open
+}
+
 async function github(directory: string, reference?: Reference): Promise<Pr | undefined> {
+  const cwd = reference?.value?.startsWith("https://") && !existsSync(directory) ? process.cwd() : directory
   const parsed = await run(
-    reference?.value?.startsWith("https://") && !existsSync(directory) ? process.cwd() : directory,
+    cwd,
     "gh",
     "pr",
     "view",
     ...(reference?.value ? [reference.value] : []),
     "--json",
-    "number,url,state,title,isDraft,mergedAt,statusCheckRollup,mergeable,comments",
+    "number,url,state,title,isDraft,mergedAt,statusCheckRollup,mergeable,id",
   )
   if (typeof parsed !== "object" || parsed === null) return undefined
   if (!("number" in parsed) || typeof parsed.number !== "number" || !("url" in parsed) || typeof parsed.url !== "string")
     return undefined
-  const { comments, ...request } = parsed as Pr & { comments?: unknown }
+  const { id, ...request } = parsed as Pr & { id?: unknown }
   return {
     ...request,
     hasConflicts: "mergeable" in parsed && parsed.mergeable === "CONFLICTING",
-    openThreads: request.state === "OPEN" && Array.isArray(comments) ? comments.length : undefined,
+    openThreads: request.state === "OPEN" && request.url.startsWith("https://github.com/") && typeof id === "string"
+      ? await githubOpenThreads(cwd, id) : undefined,
   }
 }
 
@@ -132,7 +165,7 @@ async function gitlabOpenThreads(directory: string, repository: string, iid: num
     }
     if (discussions.length < DISCUSSIONS_PER_PAGE) return open
   }
-  return open
+  return undefined
 }
 
 async function gitlab(directory: string, reference?: Reference): Promise<Pr | undefined> {
