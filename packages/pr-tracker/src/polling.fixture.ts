@@ -17,6 +17,7 @@ let conclusion: "FAILURE" | "SUCCESS" | undefined
 let hasConflicts = false
 let isDraft = true
 let isApproved = false
+let stack: Pr["stack"]
 const { mrReference } = await import("./request")
 mock.module("./request", () => ({
   mrReference,
@@ -25,7 +26,7 @@ mock.module("./request", () => ({
     if (!url) return undefined
     const pr = url === a.url ? a : b
     return {
-      ...pr, hasConflicts, isDraft, isApproved,
+      ...pr, hasConflicts, isDraft, isApproved, stack,
       statusCheckRollup: conclusion ? [{ status: "COMPLETED", conclusion }] : pr.statusCheckRollup,
     }
   },
@@ -60,7 +61,7 @@ const context = {
     },
   },
   theme: {
-    text: { base: "#ffffff", muted: "#aaaaaa" },
+    text: { base: "#ffffff", muted: "#aaaaaa", accent: "#8aadf4" },
     background: { action: { primary: { hovered: "#333333" } } },
   },
 } as unknown as Plugin.Context
@@ -109,6 +110,7 @@ try {
   conclusion = "FAILURE"
   hasConflicts = true
   isApproved = true
+  stack = { position: 4, remaining: 3 }
   await advance(30_000)
   setStore("prs", a.url, "title", "Session A updated")
   await advance(14_999)
@@ -117,15 +119,17 @@ try {
   assert(!lookups.includes(undefined), "poll only requests linked to the active session family")
   assert(lookups.includes(a.url), "refresh the active session's saved MR")
   assert(!lookups.includes(b.url), "do not poll a mounted background session")
-  assert.match(view.captureCharFrame(), /×.*!1 ◇ ⚠ ✓ Session A/)
+  assert.match(view.captureCharFrame(), /×.*!1 S4·3 ◇ ⚠ ✓ Session A/)
 
   conclusion = "SUCCESS"
+  stack = { position: 4, remaining: 2 }
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /●.*!1 ◇ ⚠ ✓ Session A/)
+  assert.match(view.captureCharFrame(), /●.*!1 S4·2 ◇ ⚠ ✓ Session A/)
 
   isDraft = false
   hasConflicts = false
   isApproved = false
+  stack = undefined
   await advance(45_000)
   assert.match(view.captureCharFrame(), /●.*!1 Session A/)
 

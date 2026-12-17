@@ -39,6 +39,13 @@ fi` : `if [ "$1" = "api" ]; then
       exit "$GITLAB_DISCUSSIONS_EXIT"
       ;;
   esac
+  if [ -n "$GITLAB_API_RESPONSES" ]; then
+    exec "$TEST_BUN" --eval '
+      const body = JSON.parse(process.env.GITLAB_API_RESPONSES)[process.argv[1]];
+      if (body === undefined) process.exit(1);
+      console.log(JSON.stringify(body));
+    ' "$4"
+  fi
   exit 1
 fi`}
 if [ "$1 $2" != "${cli === "gh" ? "pr" : "mr"} view" ]; then exit 1; fi
@@ -66,6 +73,7 @@ async function fetch(reference?: string | Reference, options: {
   githubThreads?: unknown
   githubThreadsExit?: number
   gitlab?: unknown
+  gitlabApiResponses?: Record<string, unknown>
   gitlabApprovals?: { approved: boolean; approved_by: readonly { user: { id: number } }[] }
   gitlabDiscussions?: unknown
   gitlabDiscussionsPage2?: unknown
@@ -92,6 +100,8 @@ async function fetch(reference?: string | Reference, options: {
       GITHUB_THREADS: JSON.stringify(options.githubThreads ?? []),
       GITHUB_THREADS_EXIT: String(options.githubThreadsExit ?? 0),
       GITLAB_RESPONSE: typeof options.gitlab === "string" ? options.gitlab : JSON.stringify(options.gitlab ?? mr),
+      GITLAB_API_RESPONSES: options.gitlabApiResponses ? JSON.stringify(options.gitlabApiResponses) : "",
+      TEST_BUN: process.execPath,
       GITHUB_EXIT: String(options.githubExit ?? 1),
       GITLAB_EXIT: String(options.gitlabExit ?? 0),
       GITLAB_APPROVALS: JSON.stringify(options.gitlabApprovals ?? {}),
@@ -198,6 +208,39 @@ describe("fetchPr", () => {
       assert(request !== null)
       assert.equal(request.isApproved, expected)
     }
+  })
+
+  test("finds branch-stack position and counts explicit, indirect and closed prerequisites only once", async () => {
+    const root = { ...mr, project_id: 7, target_branch: "feature/base" }
+    const base = {
+      iid: 10, project_id: 7, state: "opened", source_project_id: 7,
+      source_branch: "feature/base", target_branch: "master",
+    }
+    const closed = { iid: 11, project_id: 8, state: "closed" }
+    const merged = { iid: 12, project_id: 8, state: "merged" }
+    const responses = {
+      "projects/7": { default_branch: "master" },
+      "projects/7/merge_requests?state=opened&per_page=100&source_branch=feature%2Fbase": [base],
+      "projects/7/merge_requests?state=opened&per_page=100&source_branch=master": [],
+      "projects/7/merge_requests/42/blocks": [{ blocking_merge_request: closed }],
+      "projects/7/merge_requests/10/blocks": [{ blocking_merge_request: closed }],
+      "projects/8/merge_requests/11/blocks": [{ blocking_merge_request: merged }],
+      "projects/8/merge_requests/12/blocks": [],
+    }
+    const request = await fetch(url, { gitlab: root, gitlabApiResponses: responses })
+    assert.deepEqual(request?.stack, { position: 4, remaining: 2 } satisfies Pr["stack"])
+
+    const branching = await fetch(url, {
+      gitlab: root,
+      gitlabApiResponses: { ...responses, "projects/7/merge_requests/10/blocks": [] },
+    })
+    assert.deepEqual(branching?.stack, { remaining: 2 } satisfies Pr["stack"])
+
+    const inaccessible = await fetch(url, {
+      gitlab: root,
+      gitlabApiResponses: { ...responses, "projects/8/merge_requests/11/blocks": [{ id: 1 }] },
+    })
+    assert.deepEqual(inaccessible?.stack, {} satisfies Pr["stack"])
   })
 
   test("keeps the MR and its CI status visible when GitLab approval data is unavailable", async () => {

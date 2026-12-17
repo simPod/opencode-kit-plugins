@@ -24,6 +24,12 @@ Open requests show a teal `✉ N` when there are unresolved review threads. Each
 regardless of its number of replies. Ordinary comments, resolved threads, and system entries do not count.
 The marker is hidden when the count is zero or the provider's thread data is unavailable.
 
+GitLab stacks show `S4·3`: fourth in a linear stack, with three prerequisite
+MRs still to merge. The tracker follows GitLab dependencies and same-project
+target branches, including MRs outside the session. For a branching stack,
+`S·3` shows the remaining count without assigning a position. `S?` means the
+tracker found a stack but could not verify its prerequisites.
+
 The plugin adopts pull requests from successful `gh pr create`, `gh pr edit`,
 and `gh api repos/<owner>/<repo>/pulls/<number>` commands, and merge requests from
 successful `glab mr create`, `glab mr update`, and `glab api` PUT updates to

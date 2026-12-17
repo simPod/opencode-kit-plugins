@@ -81,6 +81,11 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
         >
           {props.pr.provider === "gitlab" ? "!" : "#"}{props.pr.number}
         </span>{" "}
+        {props.pr.stack && (
+          <span style={{ fg: props.context.theme.text.accent }}>
+            S{props.pr.stack.position}{props.pr.stack.remaining === undefined ? "?" : `·${props.pr.stack.remaining}`}{" "}
+          </span>
+        )}
         {props.pr.isDraft && <span style={{ fg: COLORS.DRAFT }}>◇ </span>}
         {props.pr.hasConflicts && <span style={{ fg: COLORS.CONFLICT }}>⚠ </span>}
         {props.pr.isApproved && <span style={{ fg: COLORS.APPROVAL }}>✓ </span>}
