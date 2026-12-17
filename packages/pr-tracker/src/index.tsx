@@ -83,7 +83,9 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
         </span>{" "}
         {props.pr.stack && (
           <span style={{ fg: props.context.theme.text.accent }}>
-            S{props.pr.stack.position}{props.pr.stack.remaining === undefined ? "?" : `·${props.pr.stack.remaining}`}{" "}
+            S{props.pr.stack.position}
+            {props.pr.stack.remaining === undefined ? "?" : props.pr.stack.remaining > 0 && `·${props.pr.stack.remaining}`}
+            {" "}
           </span>
         )}
         {props.pr.isDraft && <span style={{ fg: COLORS.DRAFT }}>◇ </span>}

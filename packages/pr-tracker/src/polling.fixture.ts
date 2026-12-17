@@ -129,6 +129,10 @@ try {
   isDraft = false
   hasConflicts = false
   isApproved = false
+  stack = { position: 1, remaining: 0 }
+  await advance(45_000)
+  assert.match(view.captureCharFrame(), /●.*!1 S1 Session A/)
+
   stack = undefined
   await advance(45_000)
   assert.match(view.captureCharFrame(), /●.*!1 Session A/)

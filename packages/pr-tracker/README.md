@@ -25,7 +25,8 @@ regardless of its number of replies. Ordinary comments, resolved threads, and sy
 The marker is hidden when the count is zero or the provider's thread data is unavailable.
 
 GitLab stacks show `S4·3`: fourth in a linear stack, with three prerequisite
-MRs still to merge. The tracker follows GitLab dependencies and same-project
+MRs still to merge. The badge omits the count when none remain, for example `S1`.
+The tracker follows GitLab dependencies and same-project
 target branches, including MRs outside the session. For a branching stack,
 `S·3` shows the remaining count without assigning a position. `S?` means the
 tracker found a stack but could not verify its prerequisites.
