@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 
 import { Plugin } from "@opencode/plugin/tui"
-import { createEffect, createSignal, onCleanup, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { requestReferences, type Reference } from "./reference"
 import { canonicalRequestUrl, fetchPr, mrReference, type Pr } from "./request"
 import { createHistoryReader } from "./history"
@@ -57,6 +57,10 @@ function statusColor(pr: Pr) {
 
 function changed(left: Pr | undefined, right: Pr | undefined) {
   return JSON.stringify(left) !== JSON.stringify(right)
+}
+
+function hasNoStackPrerequisites(pr: Pr) {
+  return pr.stack === undefined || pr.stack.remaining === 0
 }
 
 function PrRow(props: { context: Plugin.Context; pr: Pr }) {
@@ -452,7 +456,7 @@ export default Plugin.define({
             void recover(props.sessionID)
           })
         })
-        const list = () => {
+        const list = createMemo(() => {
           const urls = [...new Set([...(state.roots[root()] ?? []), ...(tracked.roots[root()] ?? [])])]
             .filter((url) => !isExcluded(root(), url))
           const prs = new Map<string, Pr>()
@@ -460,8 +464,10 @@ export default Plugin.define({
             const pr = state.prs[url]
             if (pr?.state === "OPEN") prs.set(url, pr)
           }
-          return [...prs.values()]
-        }
+          return [...prs.values()].sort(
+            (left, right) => Number(hasNoStackPrerequisites(right)) - Number(hasNoStackPrerequisites(left)),
+          )
+        })
         return (
           <>
             {list().length > 0 ? (

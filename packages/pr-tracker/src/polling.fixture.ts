@@ -11,7 +11,11 @@ const a: Pr = {
   title: "Session A", state: "OPEN", isDraft: true, statusCheckRollup: [{ status: "IN_PROGRESS" }],
 }
 const b: Pr = { ...a, number: 2, url: a.url.replace(/1$/, "2"), title: "Session B" }
-const [store, setStore] = createStore({ roots: { A: [a.url], B: [b.url] }, prs: { [a.url]: a, [b.url]: b } })
+const standalone: Pr = { ...a, number: 3, url: a.url.replace(/1$/, "3"), title: "Standalone MR", isDraft: false }
+const [store, setStore] = createStore({
+  roots: { A: [a.url, standalone.url], B: [b.url] },
+  prs: { [a.url]: a, [b.url]: b, [standalone.url]: standalone },
+})
 const lookups: (string | undefined)[] = []
 let conclusion: "FAILURE" | "SUCCESS" | undefined
 let hasConflicts = false
@@ -24,6 +28,7 @@ mock.module("./request", () => ({
   fetchPr: async (_directory: string, url?: string) => {
     lookups.push(url)
     if (!url) return undefined
+    if (url === standalone.url) return standalone
     const pr = url === a.url ? a : b
     return {
       ...pr, hasConflicts, isDraft, isApproved, stack,
@@ -119,7 +124,7 @@ try {
   assert(!lookups.includes(undefined), "poll only requests linked to the active session family")
   assert(lookups.includes(a.url), "refresh the active session's saved MR")
   assert(!lookups.includes(b.url), "do not poll a mounted background session")
-  assert.match(view.captureCharFrame(), /×.*!1 S4·3 ◇ ⚠ ✓ Session A/)
+  assert.match(view.captureCharFrame(), /!3 Standalone MR[\s\S]*×.*!1 S4·3 ◇ ⚠ ✓ Session A/)
 
   conclusion = "SUCCESS"
   stack = { position: 4, remaining: 2 }
@@ -131,7 +136,7 @@ try {
   isApproved = false
   stack = { position: 1, remaining: 0 }
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /●.*!1 S1 Session A/)
+  assert.match(view.captureCharFrame(), /●.*!1 S1 Session A[\s\S]*!3 Standalone MR/)
 
   stack = undefined
   await advance(45_000)

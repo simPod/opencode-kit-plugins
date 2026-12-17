@@ -30,6 +30,9 @@ The tracker follows GitLab dependencies and same-project
 target branches, including MRs outside the session. For a branching stack,
 `S·3` shows the remaining count without assigning a position. `S?` means the
 tracker found a stack but could not verify its prerequisites.
+The sidebar lists requests with no stack prerequisites first and keeps the
+existing order within each group. CI, approvals, and conflicts have their own
+indicators.
 
 The plugin adopts pull requests from successful `gh pr create`, `gh pr edit`,
 and `gh api repos/<owner>/<repo>/pulls/<number>` commands, and merge requests from
