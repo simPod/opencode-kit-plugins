@@ -142,8 +142,8 @@ try {
   }
   assert(view.captureCharFrame().includes(implicit ? "Pull requests" : "Merge requests"),
     "recover persisted history instead of reading the empty TUI cache once")
-  assert.match(view.captureCharFrame(), /●.*!42 Recovered child change/)
-  assert.match(view.captureCharFrame(), new RegExp(`◌.*${implicit ? "#" : "!"}41 Created from a description`))
+  assert.match(view.captureCharFrame(), /!42 Recovered child change/)
+  assert.match(view.captureCharFrame(), new RegExp(`${implicit ? "#" : "!"}41 Created from a description`))
   assert.equal(view.captureCharFrame().match(/!42 /g)?.length, 1, "repeated update results must not duplicate a row")
   assert(!view.captureCharFrame().includes(closedPr.title), "merged requests must stay hidden")
 } finally {

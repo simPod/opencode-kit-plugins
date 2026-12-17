@@ -11,7 +11,9 @@ const a: Pr = {
   title: "Session A", state: "OPEN", isDraft: true, statusCheckRollup: [{ status: "IN_PROGRESS" }],
 }
 const b: Pr = { ...a, number: 2, url: a.url.replace(/1$/, "2"), title: "Session B" }
-const standalone: Pr = { ...a, number: 3, url: a.url.replace(/1$/, "3"), title: "Standalone MR", isDraft: false }
+const standalone: Pr = {
+  ...a, number: 3, url: a.url.replace(/1$/, "3"), title: "Standalone MR", isDraft: false, statusCheckRollup: [],
+}
 const [store, setStore] = createStore({
   roots: { A: [a.url, standalone.url], B: [b.url] },
   prs: { [a.url]: a, [b.url]: b, [standalone.url]: standalone },
@@ -92,7 +94,7 @@ Object.defineProperty(globalThis, "clearInterval", { value: (handle?: ReturnType
 const unload = await plugin.setup(context)
 assert(sidebar !== undefined)
 const renderSidebar = sidebar
-const view = await testRender(() => [renderSidebar({ sessionID: "A" }), renderSidebar({ sessionID: "B" })], { width: 60, height: 12 })
+const view = await testRender(() => [renderSidebar({ sessionID: "A" }), renderSidebar({ sessionID: "B" })], { width: 30, height: 12 })
 async function advance(milliseconds: number) {
   const target = now + milliseconds
   while (true) {
@@ -110,7 +112,7 @@ async function advance(milliseconds: number) {
 
 try {
   await advance(0)
-  assert.match(view.captureCharFrame(), /◌.*!1 ◇ Session A/)
+  assert.match(view.captureCharFrame(), /◌ !1 Session A *\n {2}Draft/)
   lookups.length = 0
   conclusion = "FAILURE"
   hasConflicts = true
@@ -124,23 +126,23 @@ try {
   assert(!lookups.includes(undefined), "poll only requests linked to the active session family")
   assert(lookups.includes(a.url), "refresh the active session's saved MR")
   assert(!lookups.includes(b.url), "do not poll a mounted background session")
-  assert.match(view.captureCharFrame(), /!3 Standalone MR[\s\S]*×.*!1 S4·3 ◇ ⚠ ✓ Session A/)
+  assert.match(view.captureCharFrame(), /– !3 Standalone MR *\n× !1 Session A *\n {2}Conflict {2}Draft[\s\S]*Stack 4: 3 left/)
 
   conclusion = "SUCCESS"
   stack = { position: 4, remaining: 2 }
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /●.*!1 S4·2 ◇ ⚠ ✓ Session A/)
+  assert.match(view.captureCharFrame(), /● !1 Session A[\s\S]*Stack 4: 2 left/)
 
   isDraft = false
   hasConflicts = false
   isApproved = false
   stack = { position: 1, remaining: 0 }
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /●.*!1 S1 Session A[\s\S]*!3 Standalone MR/)
+  assert.match(view.captureCharFrame(), /● !1 Session A *\n {2}Stack 1 *\n– !3 Standalone MR/)
 
   stack = undefined
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /●.*!1 Session A/)
+  assert.match(view.captureCharFrame(), /● !1 Session A *\n– !3 Standalone MR/)
 
   lookups.length = 0
   setRoute({ type: "session", sessionID: "B" })

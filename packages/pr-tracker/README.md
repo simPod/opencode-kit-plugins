@@ -8,28 +8,23 @@ session is active. Polling stops when you leave the session or the sidebar is
 removed. Merged and closed requests are
 hidden. GitHub requests use `#123`; GitLab requests use `!123`.
 
-The leading icon shows CI status for both draft and ready requests. Drafts also
-show a blue `◇` next to the request number, so the draft marker does not hide
-pending or failed CI.
+The icon beside the title shows CI: `●` passed, `◌` pending, `×` failed or
+canceled, and `–` no reported checks. When present, other indicators appear
+below the title:
 
-Confirmed merge conflicts show a peach/orange `⚠` next to the request number, independently of the CI icon.
-GitLab's conflict flag or detailed conflict status and GitHub's `CONFLICTING` mergeability state supply this marker.
-Pending CI, missing approvals, and unknown mergeability do not count as conflicts. The marker clears on refresh when
-the provider no longer reports a conflict.
+- `Conflict` means the provider confirmed a merge conflict.
+- `Draft` means the request is marked as a draft.
+- `Stack 4: 3 left` means fourth in a linear stack, with three prerequisite
+  MRs still to merge. `Stack 1` has no remaining prerequisites. If there is no
+  single position, the tracker shows the count alone. `Stack: unknown` means
+  the tracker found a stack but could not verify its prerequisites.
+- `2 open threads` counts unresolved review threads. Replies, ordinary
+  comments, resolved threads, and system entries do not add to the count.
+- `Approved` means a reviewer has approved and GitLab reports all approval
+  requirements are met.
 
-Open GitLab merge requests show a lavender `✓` once a reviewer has approved and GitLab reports that all
-approval requirements are met. The badge is independent of CI and conflicts, and clears when approval is removed.
-
-Open requests show a teal `✉ N` when there are unresolved review threads. Each thread counts once,
-regardless of its number of replies. Ordinary comments, resolved threads, and system entries do not count.
-The marker is hidden when the count is zero or the provider's thread data is unavailable.
-
-GitLab stacks show `S4·3`: fourth in a linear stack, with three prerequisite
-MRs still to merge. The badge omits the count when none remain, for example `S1`.
-The tracker follows GitLab dependencies and same-project
-target branches, including MRs outside the session. For a branching stack,
-`S·3` shows the remaining count without assigning a position. `S?` means the
-tracker found a stack but could not verify its prerequisites.
+The tracker follows GitLab dependencies and same-project target branches,
+including MRs outside the session.
 The sidebar lists requests with no stack prerequisites first and keeps the
 existing order within each group. CI, approvals, and conflicts have their own
 indicators.

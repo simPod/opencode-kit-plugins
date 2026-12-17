@@ -14,14 +14,11 @@ type TrackedRequests = {
   excluded: Record<string, string[]>
 }
 
-const COLORS: Record<string, string> = {
-  OPEN: "#a6da95",
-  MERGED: "#c6a0f6",
-  CLOSED: "#ed8796",
-  DRAFT: "#8aadf4",
-  CONFLICT: "#f5a97f",
-  APPROVAL: "#b7bdf8",
-  THREADS: "#80cbc4",
+const CI_INDICATORS = {
+  failed: { icon: "×", color: "#ed8796" },
+  pending: { icon: "◌", color: "#eed49f" },
+  passed: { icon: "●", color: "#a6da95" },
+  none: { icon: "–", color: undefined },
 }
 
 function checkStatus(pr: Pr) {
@@ -38,23 +35,6 @@ function checkStatus(pr: Pr) {
   return checks.length > 0 ? "passed" : "none"
 }
 
-function statusIcon(pr: Pr) {
-  if (pr.state === "MERGED") return "✓"
-  if (pr.state === "CLOSED") return "×"
-  const checks = checkStatus(pr)
-  if (checks === "pending") return "◌"
-  if (checks === "failed") return "×"
-  return "●"
-}
-
-function statusColor(pr: Pr) {
-  if (pr.state === "MERGED") return COLORS.MERGED
-  const checks = checkStatus(pr)
-  if (pr.state === "CLOSED" || checks === "failed") return COLORS.CLOSED
-  if (checks === "pending") return "#eed49f"
-  return COLORS.OPEN
-}
-
 function changed(left: Pr | undefined, right: Pr | undefined) {
   return JSON.stringify(left) !== JSON.stringify(right)
 }
@@ -63,8 +43,29 @@ function hasNoStackPrerequisites(pr: Pr) {
   return pr.stack === undefined || pr.stack.remaining === 0
 }
 
+function stackLabel({ position, remaining }: NonNullable<Pr["stack"]>) {
+  if (remaining === undefined) return "Stack: unknown"
+  if (remaining === 0) return position === undefined ? "Stack" : `Stack ${position}`
+  if (position === undefined) return `${remaining} ${remaining === 1 ? "prerequisite" : "prerequisites"} left`
+  return `Stack ${position}: ${remaining} left`
+}
+
 function PrRow(props: { context: Plugin.Context; pr: Pr }) {
   const [hovered, setHovered] = createSignal(false)
+  const ci = () => CI_INDICATORS[checkStatus(props.pr)]
+  const details = createMemo(() => {
+    const pr = props.pr
+    const labels: { text: string; color?: string }[] = []
+    if (pr.hasConflicts) labels.push({ text: "Conflict", color: "#f5a97f" })
+    if (pr.isDraft) labels.push({ text: "Draft" })
+    if (pr.stack) labels.push({ text: stackLabel(pr.stack) })
+    if (pr.openThreads) {
+      labels.push({ text: `${pr.openThreads} open ${pr.openThreads === 1 ? "thread" : "threads"}` })
+    }
+    if (pr.isApproved) labels.push({ text: "Approved" })
+    return labels
+  })
+
   return (
     <box
       flexDirection="row"
@@ -74,32 +75,28 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
       onMouseOut={() => setHovered(false)}
       onMouseUp={() => Bun.spawn(["open", props.pr.url])}
     >
-      <text fg={statusColor(props.pr)} flexShrink={0}>
-        {statusIcon(props.pr)}
+      <text fg={ci().color ?? props.context.theme.text.muted} flexShrink={0}>
+        {ci().icon}
       </text>
-      <text fg={props.context.theme.text.base} wrapMode="word">
-        <span
-          style={{
-            fg: hovered() ? props.context.theme.text.base : props.context.theme.text.muted,
-          }}
-        >
-          {props.pr.provider === "gitlab" ? "!" : "#"}{props.pr.number}
-        </span>{" "}
-        {props.pr.stack && (
-          <span style={{ fg: props.context.theme.text.accent }}>
-            S{props.pr.stack.position}
-            {props.pr.stack.remaining === undefined ? "?" : props.pr.stack.remaining > 0 && `·${props.pr.stack.remaining}`}
-            {" "}
-          </span>
+      <box flexGrow={1} flexShrink={1} minWidth={0}>
+        <text fg={props.context.theme.text.base} wrapMode="word">
+          <span
+            style={{
+              fg: hovered() ? props.context.theme.text.base : props.context.theme.text.muted,
+            }}
+          >
+            {props.pr.provider === "gitlab" ? "!" : "#"}{props.pr.number}
+          </span>{" "}
+          {props.pr.title}
+        </text>
+        {details().length > 0 && (
+          <box flexDirection="row" flexWrap="wrap" columnGap={2}>
+            {details().map(({ text, color }) => (
+              <text fg={color ?? props.context.theme.text.muted} wrapMode="word" flexShrink={1}>{text}</text>
+            ))}
+          </box>
         )}
-        {props.pr.isDraft && <span style={{ fg: COLORS.DRAFT }}>◇ </span>}
-        {props.pr.hasConflicts && <span style={{ fg: COLORS.CONFLICT }}>⚠ </span>}
-        {props.pr.isApproved && <span style={{ fg: COLORS.APPROVAL }}>✓ </span>}
-        {typeof props.pr.openThreads === "number" && props.pr.openThreads > 0 && (
-          <span style={{ fg: COLORS.THREADS }}>✉ {props.pr.openThreads} </span>
-        )}
-        {props.pr.title}
-      </text>
+      </box>
     </box>
   )
 }
