@@ -7,6 +7,9 @@ refreshed when the session tab is accessed and every 45 seconds while that
 session is active. Polling stops when you leave the session or the sidebar is
 removed. Merged and closed requests are
 hidden. GitHub requests use `#123`; GitLab requests use `!123`.
+The heading shows the age of the oldest displayed request's last successful
+status check. A failed refresh leaves the previous age running. `unknown`
+means at least one displayed request has no recorded check.
 
 The first icon shows CI: `●` passed, `◌` pending, `×` failed or canceled, and
 `–` no reported checks. When present, the other indicators appear before
@@ -22,7 +25,8 @@ the request number on the title line:
   requirements are met.
 
 The tracker follows GitLab dependencies and same-project target branches,
-including MRs outside the session.
+including MRs outside the session. Merged prerequisites and closed or merged
+dependent MRs do not count toward the active stack.
 The sidebar lists requests with no stack prerequisites first and keeps the
 existing order within each group. CI, approvals, and conflicts have their own
 indicators.

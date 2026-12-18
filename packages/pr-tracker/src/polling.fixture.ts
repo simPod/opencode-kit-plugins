@@ -25,6 +25,7 @@ let isDraft = true
 let isApproved = false
 let stack: Pr["stack"]
 let openThreads: Pr["openThreads"]
+let refreshFails = false
 const { mrReference } = await import("./request")
 mock.module("./request", () => ({
   mrReference,
@@ -32,6 +33,7 @@ mock.module("./request", () => ({
     lookups.push(url)
     if (!url) return undefined
     if (url === standalone.url) return standalone
+    if (refreshFails) return undefined
     const pr = url === a.url ? a : b
     return {
       ...pr, hasConflicts, isDraft, isApproved, stack, openThreads,
@@ -80,7 +82,7 @@ const nativeInterval = globalThis.setInterval
 const nativeClear = globalThis.clearInterval
 const date = spyOn(Date, "now").mockImplementation(() => now)
 Object.defineProperty(globalThis, "setInterval", { value: (callback: (...args: unknown[]) => void, period?: number, ...args: unknown[]) => {
-  if (period !== 45_000) return nativeInterval(callback, period, ...args)
+  if (period !== 45_000 && period !== 5_000) return nativeInterval(callback, period, ...args)
   // Keep a real handle for type safety; the virtual clock owns polling callbacks.
   const handle = nativeInterval(() => {}, 2_147_483_647)
   handle.unref()
@@ -113,6 +115,7 @@ async function advance(milliseconds: number) {
 
 try {
   await advance(0)
+  assert.match(view.captureCharFrame(), /Merge requests · now/)
   assert.match(view.captureCharFrame(), /◌ ◇ !1 Session A/)
   lookups.length = 0
   conclusion = "FAILURE"
@@ -147,6 +150,14 @@ try {
   await advance(45_000)
   assert.match(view.captureCharFrame(), /● !1 Session A *\n– !3 Standalone MR/)
 
+  refreshFails = true
+  await advance(60_000)
+  assert.match(view.captureCharFrame(), /Merge requests · 1m ago/)
+  assert.match(view.captureCharFrame(), /● !1 Session A/)
+  refreshFails = false
+  await advance(30_000)
+  assert.match(view.captureCharFrame(), /Merge requests · now/)
+
   lookups.length = 0
   setRoute({ type: "session", sessionID: "B" })
   await advance(45_000)
@@ -158,6 +169,8 @@ try {
   assert.equal(lookups.length, 0)
 
   setRoute({ type: "session", sessionID: "A" })
+  await advance(0)
+  lookups.length = 0
   view.renderer.destroy()
   await advance(45_000)
   assert.equal(lookups.length, 0, "disposing an active slot stops its polling")

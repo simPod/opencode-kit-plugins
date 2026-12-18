@@ -9,6 +9,8 @@ import { PrTracker } from "./rpc"
 
 const STALE_MS = 15_000
 const POLL_MS = 45_000
+const AGE_TICK_MS = 5_000
+type RequestSnapshot = Pr & { checkedAt?: number }
 type TrackedRequests = {
   roots: Record<string, string[]>
   excluded: Record<string, string[]>
@@ -35,7 +37,7 @@ function checkStatus(pr: Pr) {
   return checks.length > 0 ? "passed" : "none"
 }
 
-function changed(left: Pr | undefined, right: Pr | undefined) {
+function changed(left: RequestSnapshot | undefined, right: RequestSnapshot) {
   return JSON.stringify(left) !== JSON.stringify(right)
 }
 
@@ -46,6 +48,17 @@ function hasNoStackPrerequisites(pr: Pr) {
 function stackIndicator({ position, remaining }: NonNullable<Pr["stack"]>) {
   if (position !== undefined) return `≡${position}`
   if (remaining) return `↑${remaining}`
+}
+
+function lastChecked(prs: RequestSnapshot[], now: number) {
+  const oldest = Math.min(...prs.map(pr => pr.checkedAt ?? 0))
+  if (!oldest) return "unknown"
+  const seconds = Math.max(0, Math.floor((now - oldest) / 1000))
+  if (seconds < 5) return "now"
+  if (seconds < 60) return `${seconds}s ago`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
+  return `${Math.floor(seconds / 86400)}d ago`
 }
 
 function PrRow(props: { context: Plugin.Context; pr: Pr }) {
@@ -100,7 +113,7 @@ export default Plugin.define({
     const [state, update] = context.storage.memory("pr-sidebar-v2", {
       initial: {
         roots: {} as Record<string, string[]>,
-        prs: {} as Record<string, Pr>,
+        prs: {} as Record<string, RequestSnapshot>,
         directories: {} as Record<string, string>,
         rootIDs: {} as Record<string, string>,
       },
@@ -202,12 +215,19 @@ export default Plugin.define({
     const recoveryInFlight = new Map<string, Promise<void>>()
     const recoveryCheckedAt = new Map<string, number>()
     const checkedAt = new Map<string, number>()
-    const inFlight = new Map<string, Promise<Pr | undefined>>()
+    const fetchSnapshot = async (
+      requestDirectory: string,
+      reference: string | Reference,
+    ): Promise<RequestSnapshot | undefined> => {
+      const pr = await fetchPr(requestDirectory, reference)
+      if (pr) return { ...pr, checkedAt: Date.now() }
+    }
+    const inFlight = new Map<string, Promise<RequestSnapshot | undefined>>()
     const load = (url: string, staleOnly: boolean, requestDirectory = directory) => {
       if (staleOnly && Date.now() - (checkedAt.get(url) ?? 0) < STALE_MS) return Promise.resolve(state.prs[url])
       const active = inFlight.get(url)
       if (active) return active
-      const request = fetchPr(state.directories?.[url] ?? requestDirectory, url).finally(() => {
+      const request = fetchSnapshot(state.directories?.[url] ?? requestDirectory, url).finally(() => {
         checkedAt.set(url, Date.now())
         inFlight.delete(url)
       })
@@ -228,12 +248,12 @@ export default Plugin.define({
           references.map((reference) =>
             reference.value && staleOnly && state.prs[reference.value]
               ? load(reference.value, true, requestDirectory)
-              : fetchPr(requestDirectory, reference),
+              : fetchSnapshot(requestDirectory, reference),
           ),
         )
       ).filter((pr) => pr !== undefined)
       if (disposed || prs.length === 0) return
-      let accepted: Pr[] = []
+      let accepted: RequestSnapshot[] = []
       try {
         await mutateTracked((draft) => {
           accepted = prs.filter((pr) => {
@@ -328,7 +348,7 @@ export default Plugin.define({
           try {
             const session = await context.client.session.get({ sessionID: route.sessionID })
             const root = await sessionRoot(route.sessionID)
-            const pr = await fetchPr(session.location.directory, reference)
+            const pr = await fetchSnapshot(session.location.directory, reference)
             if (!pr || pr.provider !== "gitlab") {
               context.ui.toast.show({ message: "Cannot load this MR. Check the URL and glab sign-in.", variant: "error" })
               return
@@ -426,26 +446,28 @@ export default Plugin.define({
       append: "sidebar.content",
       render: (props) => {
         const root = () => rootOf(props.sessionID)
+        const [now, setNow] = createSignal(Date.now())
         createEffect(() => {
           const route = context.ui.router.current()
           if (route.type !== "session" || route.sessionID !== props.sessionID) return
-          const timer = setInterval(() => {
-            void refresh(root())
-            void recover(props.sessionID)
-          }, POLL_MS)
-          onCleanup(() => clearInterval(timer))
-        })
-        createEffect(() => {
           const currentRoot = root()
-          untrack(() => {
+          const poll = () => {
             void refresh(currentRoot)
             void recover(props.sessionID)
+          }
+          untrack(poll)
+          setNow(Date.now())
+          const pollTimer = setInterval(poll, POLL_MS)
+          const clock = setInterval(() => setNow(Date.now()), AGE_TICK_MS)
+          onCleanup(() => {
+            clearInterval(pollTimer)
+            clearInterval(clock)
           })
         })
         const list = createMemo(() => {
           const urls = [...new Set([...(state.roots[root()] ?? []), ...(tracked.roots[root()] ?? [])])]
             .filter((url) => !isExcluded(root(), url))
-          const prs = new Map<string, Pr>()
+          const prs = new Map<string, RequestSnapshot>()
           for (const url of urls) {
             const pr = state.prs[url]
             if (pr?.state === "OPEN") prs.set(url, pr)
@@ -460,6 +482,7 @@ export default Plugin.define({
               <box>
                 <text fg={context.theme.text.base}>
                   <b>{list().every((pr) => pr.provider === "gitlab") ? "Merge requests" : "Pull requests"}</b>
+                  <span style={{ fg: context.theme.text.muted }}> · {lastChecked(list(), now())}</span>
                 </text>
                 {list().map((pr) => (
                   <PrRow context={context} pr={pr} />
