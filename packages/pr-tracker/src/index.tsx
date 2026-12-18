@@ -44,7 +44,7 @@ function hasNoStackPrerequisites(pr: Pr) {
 }
 
 function stackIndicator({ position, remaining }: NonNullable<Pr["stack"]>) {
-  if (position !== undefined) return `≡ ${position}`
+  if (position !== undefined) return `≡${position}`
   if (remaining) return `↑${remaining}`
 }
 
@@ -58,7 +58,7 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
     if (pr.isDraft) items.push({ text: "◇", color: "#8aadf4" })
     const stack = pr.stack && stackIndicator(pr.stack)
     if (stack) items.push({ text: stack, color: props.context.theme.text.accent })
-    if (pr.openThreads) items.push({ text: `✉ ${pr.openThreads}`, color: "#80cbc4" })
+    if (pr.openThreads) items.push({ text: `✉${pr.openThreads}`, color: "#80cbc4" })
     if (pr.isApproved) items.push({ text: "✓", color: "#b7bdf8" })
     return items
   })

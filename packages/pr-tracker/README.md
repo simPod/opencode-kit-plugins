@@ -14,9 +14,9 @@ below the title:
 
 - `⚠` means the provider confirmed a merge conflict.
 - `◇` means the request is marked as a draft.
-- `≡ 4` means fourth in a linear stack. If there is no single stack position,
+- `≡4` means fourth in a linear stack. If there is no single stack position,
   `↑3` means three prerequisite MRs still need to merge.
-- `✉ 2` counts unresolved review threads. Replies, ordinary
+- `✉2` counts unresolved review threads. Replies, ordinary
   comments, resolved threads, and system entries do not add to the count.
 - `✓` means a reviewer has approved and GitLab reports all approval
   requirements are met.
