@@ -113,7 +113,7 @@ async function advance(milliseconds: number) {
 
 try {
   await advance(0)
-  assert.match(view.captureCharFrame(), /◌ !1 Session A *\n {2}◇/)
+  assert.match(view.captureCharFrame(), /◌ ◇ !1 Session A/)
   lookups.length = 0
   conclusion = "FAILURE"
   hasConflicts = true
@@ -128,12 +128,12 @@ try {
   assert(!lookups.includes(undefined), "poll only requests linked to the active session family")
   assert(lookups.includes(a.url), "refresh the active session's saved MR")
   assert(!lookups.includes(b.url), "do not poll a mounted background session")
-  assert.match(view.captureCharFrame(), /– !3 Standalone MR *\n× !1 Session A *\n {2}⚠ {2}◇ {2}≡4 {2}✉12 {2}✓/)
+  assert.match(view.captureCharFrame(), /– !3 Standalone MR *\n× ⚠ ◇ ≡4 ✉12 ✓ !1 Session A/)
 
   conclusion = "SUCCESS"
   stack = { remaining: 2 }
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /● !1 Session A *\n {2}⚠ {2}◇ {2}↑2 {2}✉12 {2}✓/)
+  assert.match(view.captureCharFrame(), /● ⚠ ◇ ↑2 ✉12 ✓ !1 Session A/)
 
   isDraft = false
   hasConflicts = false
@@ -141,7 +141,7 @@ try {
   stack = { position: 1, remaining: 0 }
   openThreads = undefined
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /● !1 Session A *\n {2}≡1 *\n– !3 Standalone MR/)
+  assert.match(view.captureCharFrame(), /● ≡1 !1 Session A *\n– !3 Standalone MR/)
 
   stack = undefined
   await advance(45_000)

@@ -8,9 +8,9 @@ session is active. Polling stops when you leave the session or the sidebar is
 removed. Merged and closed requests are
 hidden. GitHub requests use `#123`; GitLab requests use `!123`.
 
-The icon beside the title shows CI: `●` passed, `◌` pending, `×` failed or
-canceled, and `–` no reported checks. When present, other indicators appear
-below the title:
+The first icon shows CI: `●` passed, `◌` pending, `×` failed or canceled, and
+`–` no reported checks. When present, the other indicators appear before
+the request number on the title line:
 
 - `⚠` means the provider confirmed a merge conflict.
 - `◇` means the request is marked as a draft.

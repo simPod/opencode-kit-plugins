@@ -75,25 +75,17 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
       <text fg={ci().color ?? props.context.theme.text.muted} flexShrink={0}>
         {ci().icon}
       </text>
-      <box flexGrow={1} flexShrink={1} minWidth={0}>
-        <text fg={props.context.theme.text.base} wrapMode="word">
-          <span
-            style={{
-              fg: hovered() ? props.context.theme.text.base : props.context.theme.text.muted,
-            }}
-          >
-            {props.pr.provider === "gitlab" ? "!" : "#"}{props.pr.number}
-          </span>{" "}
-          {props.pr.title}
-        </text>
-        {indicators().length > 0 && (
-          <box flexDirection="row" flexWrap="wrap" columnGap={2}>
-            {indicators().map(({ text, color }) => (
-              <text fg={color} wrapMode="word" flexShrink={1}>{text}</text>
-            ))}
-          </box>
-        )}
-      </box>
+      <text fg={props.context.theme.text.base} wrapMode="word" flexGrow={1} flexShrink={1} minWidth={0}>
+        {indicators().map(({ text, color }) => <span style={{ fg: color }}>{text}{" "}</span>)}
+        <span
+          style={{
+            fg: hovered() ? props.context.theme.text.base : props.context.theme.text.muted,
+          }}
+        >
+          {props.pr.provider === "gitlab" ? "!" : "#"}{props.pr.number}
+        </span>{" "}
+        {props.pr.title}
+      </text>
     </box>
   )
 }
