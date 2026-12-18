@@ -43,27 +43,24 @@ function hasNoStackPrerequisites(pr: Pr) {
   return pr.stack === undefined || pr.stack.remaining === 0
 }
 
-function stackLabel({ position, remaining }: NonNullable<Pr["stack"]>) {
-  if (remaining === undefined) return "Stack: unknown"
-  if (remaining === 0) return position === undefined ? "Stack" : `Stack ${position}`
-  if (position === undefined) return `${remaining} ${remaining === 1 ? "prerequisite" : "prerequisites"} left`
-  return `Stack ${position}: ${remaining} left`
+function stackIndicator({ position, remaining }: NonNullable<Pr["stack"]>) {
+  if (position !== undefined) return `≡ ${position}`
+  if (remaining) return `↑${remaining}`
 }
 
 function PrRow(props: { context: Plugin.Context; pr: Pr }) {
   const [hovered, setHovered] = createSignal(false)
   const ci = () => CI_INDICATORS[checkStatus(props.pr)]
-  const details = createMemo(() => {
+  const indicators = createMemo(() => {
     const pr = props.pr
-    const labels: { text: string; color?: string }[] = []
-    if (pr.hasConflicts) labels.push({ text: "Conflict", color: "#f5a97f" })
-    if (pr.isDraft) labels.push({ text: "Draft" })
-    if (pr.stack) labels.push({ text: stackLabel(pr.stack) })
-    if (pr.openThreads) {
-      labels.push({ text: `${pr.openThreads} open ${pr.openThreads === 1 ? "thread" : "threads"}` })
-    }
-    if (pr.isApproved) labels.push({ text: "Approved" })
-    return labels
+    const items: { text: string; color: string }[] = []
+    if (pr.hasConflicts) items.push({ text: "⚠", color: "#f5a97f" })
+    if (pr.isDraft) items.push({ text: "◇", color: "#8aadf4" })
+    const stack = pr.stack && stackIndicator(pr.stack)
+    if (stack) items.push({ text: stack, color: props.context.theme.text.accent })
+    if (pr.openThreads) items.push({ text: `✉ ${pr.openThreads}`, color: "#80cbc4" })
+    if (pr.isApproved) items.push({ text: "✓", color: "#b7bdf8" })
+    return items
   })
 
   return (
@@ -89,10 +86,10 @@ function PrRow(props: { context: Plugin.Context; pr: Pr }) {
           </span>{" "}
           {props.pr.title}
         </text>
-        {details().length > 0 && (
+        {indicators().length > 0 && (
           <box flexDirection="row" flexWrap="wrap" columnGap={2}>
-            {details().map(({ text, color }) => (
-              <text fg={color ?? props.context.theme.text.muted} wrapMode="word" flexShrink={1}>{text}</text>
+            {indicators().map(({ text, color }) => (
+              <text fg={color} wrapMode="word" flexShrink={1}>{text}</text>
             ))}
           </box>
         )}

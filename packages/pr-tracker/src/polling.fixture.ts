@@ -24,6 +24,7 @@ let hasConflicts = false
 let isDraft = true
 let isApproved = false
 let stack: Pr["stack"]
+let openThreads: Pr["openThreads"]
 const { mrReference } = await import("./request")
 mock.module("./request", () => ({
   mrReference,
@@ -33,7 +34,7 @@ mock.module("./request", () => ({
     if (url === standalone.url) return standalone
     const pr = url === a.url ? a : b
     return {
-      ...pr, hasConflicts, isDraft, isApproved, stack,
+      ...pr, hasConflicts, isDraft, isApproved, stack, openThreads,
       statusCheckRollup: conclusion ? [{ status: "COMPLETED", conclusion }] : pr.statusCheckRollup,
     }
   },
@@ -112,12 +113,13 @@ async function advance(milliseconds: number) {
 
 try {
   await advance(0)
-  assert.match(view.captureCharFrame(), /◌ !1 Session A *\n {2}Draft/)
+  assert.match(view.captureCharFrame(), /◌ !1 Session A *\n {2}◇/)
   lookups.length = 0
   conclusion = "FAILURE"
   hasConflicts = true
   isApproved = true
   stack = { position: 4, remaining: 3 }
+  openThreads = 12
   await advance(30_000)
   setStore("prs", a.url, "title", "Session A updated")
   await advance(14_999)
@@ -126,19 +128,20 @@ try {
   assert(!lookups.includes(undefined), "poll only requests linked to the active session family")
   assert(lookups.includes(a.url), "refresh the active session's saved MR")
   assert(!lookups.includes(b.url), "do not poll a mounted background session")
-  assert.match(view.captureCharFrame(), /– !3 Standalone MR *\n× !1 Session A *\n {2}Conflict {2}Draft[\s\S]*Stack 4: 3 left/)
+  assert.match(view.captureCharFrame(), /– !3 Standalone MR *\n× !1 Session A *\n {2}⚠ {2}◇ {2}≡ 4 {2}✉ 12 {2}✓/)
 
   conclusion = "SUCCESS"
-  stack = { position: 4, remaining: 2 }
+  stack = { remaining: 2 }
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /● !1 Session A[\s\S]*Stack 4: 2 left/)
+  assert.match(view.captureCharFrame(), /● !1 Session A *\n {2}⚠ {2}◇ {2}↑2 {2}✉ 12 {2}✓/)
 
   isDraft = false
   hasConflicts = false
   isApproved = false
   stack = { position: 1, remaining: 0 }
+  openThreads = undefined
   await advance(45_000)
-  assert.match(view.captureCharFrame(), /● !1 Session A *\n {2}Stack 1 *\n– !3 Standalone MR/)
+  assert.match(view.captureCharFrame(), /● !1 Session A *\n {2}≡ 1 *\n– !3 Standalone MR/)
 
   stack = undefined
   await advance(45_000)

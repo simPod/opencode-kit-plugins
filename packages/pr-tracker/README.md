@@ -12,15 +12,13 @@ The icon beside the title shows CI: `●` passed, `◌` pending, `×` failed or
 canceled, and `–` no reported checks. When present, other indicators appear
 below the title:
 
-- `Conflict` means the provider confirmed a merge conflict.
-- `Draft` means the request is marked as a draft.
-- `Stack 4: 3 left` means fourth in a linear stack, with three prerequisite
-  MRs still to merge. `Stack 1` has no remaining prerequisites. If there is no
-  single position, the tracker shows the count alone. `Stack: unknown` means
-  the tracker found a stack but could not verify its prerequisites.
-- `2 open threads` counts unresolved review threads. Replies, ordinary
+- `⚠` means the provider confirmed a merge conflict.
+- `◇` means the request is marked as a draft.
+- `≡ 4` means fourth in a linear stack. If there is no single stack position,
+  `↑3` means three prerequisite MRs still need to merge.
+- `✉ 2` counts unresolved review threads. Replies, ordinary
   comments, resolved threads, and system entries do not add to the count.
-- `Approved` means a reviewer has approved and GitLab reports all approval
+- `✓` means a reviewer has approved and GitLab reports all approval
   requirements are met.
 
 The tracker follows GitLab dependencies and same-project target branches,
