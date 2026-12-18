@@ -228,7 +228,7 @@ describe("fetchPr", () => {
       "projects/8/merge_requests/12/blocks": [],
     }
     const request = await fetch(url, { gitlab: root, gitlabApiResponses: responses })
-    assert.deepEqual(request?.stack, { position: 4, remaining: 2 } satisfies Pr["stack"])
+    assert.deepEqual(request?.stack, { position: 3, remaining: 2 } satisfies Pr["stack"])
 
     const branching = await fetch(url, {
       gitlab: root,
@@ -241,6 +241,21 @@ describe("fetchPr", () => {
       gitlabApiResponses: { ...responses, "projects/8/merge_requests/11/blocks": [{ id: 1 }] },
     })
     assert.deepEqual(inaccessible?.stack, {} satisfies Pr["stack"])
+  })
+
+  test("drops the stack badge once the only GitLab prerequisite has merged", async () => {
+    const request = await fetch(url, {
+      gitlab: { ...mr, project_id: 7, target_branch: "master" },
+      gitlabApiResponses: {
+        "projects/7/merge_requests?state=opened&per_page=100&source_branch=master": [],
+        "projects/7/merge_requests/42/blocks": [{ blocking_merge_request: { iid: 10, project_id: 7, state: "merged" } }],
+        "projects/7/merge_requests/42/blockees": [
+          { blocked_merge_request: { iid: 11, project_id: 7, state: "closed" } },
+        ],
+      },
+    })
+    assert(request)
+    assert.equal(request.stack, undefined)
   })
 
   test("keeps the MR and its CI status visible when GitLab approval data is unavailable", async () => {

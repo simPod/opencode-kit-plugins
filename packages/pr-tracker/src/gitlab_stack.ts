@@ -59,7 +59,7 @@ export async function gitlabStack(api: GitLabApi, input: unknown): Promise<GitLa
     if (result.length < 100) return matches
   }
 
-  const ancestors = new Map<string, MergeRequest>()
+  const ancestors = new Set<string>()
   const depths = new Map<string, number>()
   const path = new Set<string>()
   let incomplete = false
@@ -94,20 +94,22 @@ export async function gitlabStack(api: GitLabApi, input: unknown): Promise<GitLa
     }
     if (Array.isArray(blocks)) {
       for (const block of blocks as unknown[]) {
-        stacked = true
         if (typeof block !== "object" || block === null || !("blocking_merge_request" in block) ||
           !isMergeRequest(block.blocking_merge_request)) {
+          stacked = true
           incomplete = true
           continue
         }
         const prerequisite = block.blocking_merge_request
+        if (prerequisite.state === "merged") continue
+        stacked = true
         prerequisites.set(requestKey(prerequisite), prerequisite)
       }
     }
 
     let longest = 0
     for (const [prerequisiteKey, prerequisite] of prerequisites) {
-      ancestors.set(prerequisiteKey, prerequisite)
+      ancestors.add(prerequisiteKey)
       longest = Math.max(longest, 1 + await depth(prerequisite))
     }
     depths.set(key, longest)
@@ -122,11 +124,15 @@ export async function gitlabStack(api: GitLabApi, input: unknown): Promise<GitLa
       input.source_project_id === input.project_id && input.source_branch
         ? branchMatches(input.project_id, "target_branch", input.source_branch) : [],
     ])
-    stacked = (Array.isArray(blockees) && blockees.length > 0) || Boolean(children?.length)
+    const hasOpenBlockee = Array.isArray(blockees) && blockees.some((entry: unknown) =>
+      typeof entry === "object" && entry !== null && "blocked_merge_request" in entry &&
+      isMergeRequest(entry.blocked_merge_request) && entry.blocked_merge_request.state === "opened",
+    )
+    stacked = hasOpenBlockee || Boolean(children?.length)
   }
 
   if (!stacked) return
   if (incomplete) return {}
-  const remaining = [...ancestors.values()].filter(mr => mr.state !== "merged").length
+  const remaining = ancestors.size
   return longest === ancestors.size ? { position: longest + 1, remaining } : { remaining }
 }
