@@ -115,7 +115,7 @@ async function advance(milliseconds: number) {
 
 try {
   await advance(0)
-  assert.match(view.captureCharFrame(), /Merge requests · now/)
+  assert.match(view.captureCharFrame(), /2 MRs · now/)
   assert.match(view.captureCharFrame(), /◌ ◇ !1 Session A/)
   lookups.length = 0
   conclusion = "FAILURE"
@@ -152,17 +152,18 @@ try {
 
   refreshFails = true
   await advance(60_000)
-  assert.match(view.captureCharFrame(), /Merge requests · 1m ago/)
+  assert.match(view.captureCharFrame(), /2 MRs · 1m ago/)
   assert.match(view.captureCharFrame(), /● !1 Session A/)
   refreshFails = false
   await advance(30_000)
-  assert.match(view.captureCharFrame(), /Merge requests · now/)
+  assert.match(view.captureCharFrame(), /2 MRs · now/)
 
   lookups.length = 0
   setRoute({ type: "session", sessionID: "B" })
   await advance(45_000)
   assert(lookups.includes(b.url))
   assert(!lookups.includes(a.url))
+  assert.match(view.captureCharFrame(), /1 MR · now/)
   lookups.length = 0
   setRoute({ type: "home" })
   await advance(90_000)

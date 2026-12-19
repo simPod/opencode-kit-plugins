@@ -7,9 +7,10 @@ refreshed when the session tab is accessed and every 45 seconds while that
 session is active. Polling stops when you leave the session or the sidebar is
 removed. Merged and closed requests are
 hidden. GitHub requests use `#123`; GitLab requests use `!123`.
-The heading shows the age of the oldest displayed request's last successful
-status check. A failed refresh leaves the previous age running. `unknown`
-means at least one displayed request has no recorded check.
+The heading shows the number of open requests in the list and the age of the
+oldest displayed request's last successful status check. A failed refresh
+leaves the previous age running. `unknown` means at least one displayed
+request has no recorded check.
 
 The first icon shows CI: `●` passed, `◌` pending, `×` failed or canceled, and
 `–` no reported checks. When present, the other indicators appear before

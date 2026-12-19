@@ -140,8 +140,8 @@ try {
     await view.renderOnce()
     if ([pr.title, rootPr.title].every((title) => view.captureCharFrame().includes(title))) break
   }
-  assert(view.captureCharFrame().includes(implicit ? "Pull requests" : "Merge requests"),
-    "recover persisted history instead of reading the empty TUI cache once")
+  assert(view.captureCharFrame().includes(implicit ? "2 requests ·" : "2 MRs ·"),
+    "count each visible open request once, including recovered requests")
   assert.match(view.captureCharFrame(), /!42 Recovered child change/)
   assert.match(view.captureCharFrame(), new RegExp(`${implicit ? "#" : "!"}41 Created from a description`))
   assert.equal(view.captureCharFrame().match(/!42 /g)?.length, 1, "repeated update results must not duplicate a row")

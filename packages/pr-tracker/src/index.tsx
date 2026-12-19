@@ -476,12 +476,19 @@ export default Plugin.define({
             (left, right) => Number(hasNoStackPrerequisites(right)) - Number(hasNoStackPrerequisites(left)),
           )
         })
+        const requestHeading = createMemo(() => {
+          const prs = list()
+          const singular = prs.length === 1
+          if (prs.every((pr) => pr.provider === "gitlab")) return `${prs.length} ${singular ? "MR" : "MRs"}`
+          if (prs.every((pr) => pr.provider === "github")) return `${prs.length} ${singular ? "PR" : "PRs"}`
+          return `${prs.length} ${singular ? "request" : "requests"}`
+        })
         return (
           <>
             {list().length > 0 ? (
               <box>
                 <text fg={context.theme.text.base}>
-                  <b>{list().every((pr) => pr.provider === "gitlab") ? "Merge requests" : "Pull requests"}</b>
+                  <b>{requestHeading()}</b>
                   <span style={{ fg: context.theme.text.muted }}> · {lastChecked(list(), now())}</span>
                 </text>
                 {list().map((pr) => (
